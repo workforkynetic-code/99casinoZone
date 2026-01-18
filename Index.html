@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CasinoZone Games</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body { background: #0f172a; color: white; font-family: 'Inter', sans-serif; }
+        .view { display: none; }
+        .view.active { display: block; animation: fadeIn 0.3s ease-in; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        .card { background: #1e293b; border-radius: 1rem; padding: 1.5rem; border: 1px solid #334155; }
+    </style>
+</head>
+<body>
+
+    <div id="view-auth" class="view active min-h-screen flex items-center justify-center px-6">
+        <div class="w-full max-w-md space-y-6 text-center">
+            <h1 class="text-4xl font-black italic text-indigo-500">CASINOZONE</h1>
+            <div class="card space-y-4">
+                <input type="email" id="email" placeholder="Email" class="w-full bg-slate-900 p-4 rounded-xl outline-none">
+                <input type="password" id="pass" placeholder="Password" class="w-full bg-slate-900 p-4 rounded-xl outline-none">
+                <button onclick="handleAuth()" class="w-full bg-indigo-600 py-4 rounded-xl font-bold">START PLAYING</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="view-main" class="view min-h-screen">
+        <header class="p-6 border-b border-slate-800 flex justify-between items-center">
+            <span class="font-bold text-indigo-400">CasinoZone Pro</span>
+            <div class="bg-slate-800 px-4 py-1 rounded-full text-sm">Score: <span id="user-score">0</span></div>
+        </header>
+
+        <main class="p-6 space-y-6">
+            <div class="card space-y-4">
+                <h3 class="font-bold flex items-center gap-2"><i data-lucide="brain"></i> Fast Math Quiz</h3>
+                <div id="quiz-box" class="text-center py-4">
+                    <p id="question" class="text-3xl font-black mb-4">5 + 12 = ?</p>
+                    <div class="grid grid-cols-2 gap-3" id="options"></div>
+                </div>
+            </div>
+
+            <div class="card space-y-4">
+                <h3 class="font-bold flex items-center gap-2"><i data-lucide="puzzle"></i> Emoji Match</h3>
+                <p class="text-xs text-slate-400">Find the odd one out!</p>
+                <div id="puzzle-grid" class="grid grid-cols-4 gap-2 text-3xl text-center cursor-pointer"></div>
+            </div>
+        </main>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+        import { getFirestore, doc, getDoc, setDoc, updateDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyAnKbv9N0M5Y-86WrTmcC6SkQzBodAI_wg",
+            authDomain: "casinozone-e6397.firebaseapp.com",
+            databaseURL: "https://casinozone-e6397-default-rtdb.firebaseio.com",
+            projectId: "casinozone-e6397",
+            storageBucket: "casinozone-e6397.firebasestorage.app",
+            messagingSenderId: "421691702620",
+            appId: "1:421691702620:web:bcd2fd2b034b6b39e65599"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        let score = 0;
+
+        // AUTH LOGIC
+        window.handleAuth = async () => {
+            const e = document.getElementById('email').value;
+            const p = document.getElementById('pass').value;
+            try {
+                await signInWithEmailAndPassword(auth, e, p);
+            } catch {
+                try {
+                    const res = await createUserWithEmailAndPassword(auth, e, p);
+                    await setDoc(doc(db, "users", res.user.uid), { score: 0 });
+                } catch (err) { alert(err.message); }
+            }
+        };
+
+        onAuthStateChanged(auth, (user) => {
+            if (user) {
+                document.getElementById('view-auth').classList.remove('active');
+                document.getElementById('view-main').classList.add('active');
+                loadGames();
+            }
+        });
+
+        // GAMES LOGIC
+        function loadGames() {
+            lucide.createIcons();
+            startQuiz();
+            startPuzzle();
+        }
+
+        // --- MATH QUIZ ---
+        function startQuiz() {
+            const n1 = Math.floor(Math.random() * 20);
+            const n2 = Math.floor(Math.random() * 20);
+            const ans = n1 + n2;
+            document.getElementById('question').innerText = `${n1} + ${n2} = ?`;
+            
+            const options = [ans, ans+2, ans-1, ans+5].sort(() => Math.random() - 0.5);
+            const optBox = document.getElementById('options');
+            optBox.innerHTML = '';
+            options.forEach(o => {
+                const btn = document.createElement('button');
+                btn.className = "bg-slate-800 p-3 rounded-lg font-bold hover:bg-indigo-500";
+                btn.innerText = o;
+                btn.onclick = () => {
+                    if(o === ans) { score += 10; updateScore(); alert("Correct!"); startQuiz(); }
+                    else { alert("Wrong! Try again."); }
+                };
+                optBox.appendChild(btn);
+            });
+        }
+
+        // --- PUZZLE GAME ---
+        function startPuzzle() {
+            const emojis = ['🍎','🍎','🍎','🍎','🍎','🍎','🍎','🍎','🍎','🍎','🍎','🍏','🍎','🍎','🍎','🍎'];
+            const grid = document.getElementById('puzzle-grid');
+            grid.innerHTML = '';
+            emojis.sort(() => Math.random() - 0.5).forEach(e => {
+                const span = document.createElement('div');
+                span.innerText = e;
+                span.className = "p-2 bg-slate-800 rounded-lg";
+                span.onclick = () => {
+                    if(e === '🍏') { score += 20; updateScore(); alert("Great Vision!"); startPuzzle(); }
+                };
+                grid.appendChild(span);
+            });
+        }
+
+        function updateScore() {
+            document.getElementById('user-score').innerText = score;
+        }
+    </script>
+</body>
+          </html>
+  
